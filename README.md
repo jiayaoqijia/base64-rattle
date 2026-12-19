@@ -3,9 +3,9 @@
 Base64 in [Rattle](https://github.com/anthropics/rattle), with the standard and its padding, the
 URL-safe alphabet, and both without padding. It follows [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648).
 
-**Status: every proof goal is answered, and the full build still has to confirm it.** Rattle's prover
-accepts an answer for each goal in its trial run (`bazel run //base64:base64.dev`). Only `bazel build`
-gives a verdict, and it hasn't finished on this version yet.
+**Status: proved.** `bazel build` checks the proofs of every contract below, and it passes with Rattle
+`3237c1496` on x86-64 Linux. There are no axioms and no unproved functions in this repository. The
+proof rests on Rattle itself and on the specification, which is short enough to compare with the RFC.
 
 ## What the contracts say
 
