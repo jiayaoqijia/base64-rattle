@@ -1,0 +1,140 @@
+-- The last group of a text, by how many of its symbols aren't padding.
+
+from Prim.Native.Nat use bit_and, bit_or, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌
+from Rattle.base64.crate.proofs.Groups use symbol-injective, symbol-not_pad
+from Rattle.base64.crate.proofs.Steps use
+    byte-1, byte-2, byte-3, front-2, front-3, front-4, group-back, low-2, low-4, nothing-left
+from Rattle.base64.specs use AreBytes, encode, padding, symbol
+from native.List use drop, get_elem?, length
+from std.Bool use Bool, false, true
+from std.List use List, [], append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- ---- What the text ends with
+
+pub text-two : (p : Bool) (rest : List ℕ) (a b : ℕ) → get_elem? rest 0 ≡ some a →
+    get_elem? rest 1 ≡ some b →
+    ((p ≡ true) × (length rest ≡ 4) × (get_elem? rest 2 ≡ some 61) × (get_elem? rest 3 ≡ some 61))
+      ⊎ ((p ≡ false) × (length rest ≡ 2)) →
+    rest ≡ a ∷ b ∷ padding p [ 61, 61 ]
+text-two p rest a b ia ib (inl (padded, size, ic, is)) =
+    let front : rest ≡ a ∷ b ∷ 61 ∷ 61 ∷ drop 4 rest = front-4 rest a b 61 61 ia ib ic is in
+    let none : drop 4 rest ≡ [] = nothing-left (drop 4 rest) (grind (front)) in
+      rw padded (front ∙ ap (λ l. a ∷ b ∷ 61 ∷ 61 ∷ l) none)
+text-two p rest a b ia ib (inr (bare, size)) =
+    let front : rest ≡ a ∷ b ∷ drop 2 rest = front-2 rest a b ia ib in
+    let none : drop 2 rest ≡ [] = nothing-left (drop 2 rest) (grind (front)) in
+      rw bare (front ∙ ap (λ l. a ∷ b ∷ l) none)
+
+pub text-three : (p : Bool) (rest : List ℕ) (a b c : ℕ) → get_elem? rest 0 ≡ some a →
+    get_elem? rest 1 ≡ some b → get_elem? rest 2 ≡ some c →
+    ((p ≡ true) × (length rest ≡ 4) × (get_elem? rest 3 ≡ some 61))
+      ⊎ ((p ≡ false) × (length rest ≡ 3)) →
+    rest ≡ a ∷ b ∷ c ∷ padding p [ 61 ]
+text-three p rest a b c ia ib ic (inl (padded, size, is)) =
+    let front : rest ≡ a ∷ b ∷ c ∷ 61 ∷ drop 4 rest = front-4 rest a b c 61 ia ib ic is in
+    let none : drop 4 rest ≡ [] = nothing-left (drop 4 rest) (grind (front)) in
+      rw padded (front ∙ ap (λ l. a ∷ b ∷ c ∷ 61 ∷ l) none)
+text-three p rest a b c ia ib ic (inr (bare, size)) =
+    let front : rest ≡ a ∷ b ∷ c ∷ drop 3 rest = front-3 rest a b c ia ib ic in
+    let none : drop 3 rest ≡ [] = nothing-left (drop 3 rest) (grind (front)) in
+      rw bare (front ∙ ap (λ l. a ∷ b ∷ c ∷ l) none)
+
+pub text-four : (rest : List ℕ) (a b c d : ℕ) → get_elem? rest 0 ≡ some a →
+    get_elem? rest 1 ≡ some b → get_elem? rest 2 ≡ some c → get_elem? rest 3 ≡ some d →
+    length rest ≡ 4 → rest ≡ [ a, b, c, d ]
+text-four rest a b c d ia ib ic is size =
+    let front : rest ≡ a ∷ b ∷ c ∷ d ∷ drop 4 rest = front-4 rest a b c d ia ib ic is in
+    let none : drop 4 rest ≡ [] = nothing-left (drop 4 rest) (grind (front)) in
+      front ∙ ap (λ l. a ∷ b ∷ c ∷ d ∷ l) none
+
+-- ---- Bits left over in the last symbol
+
+spare-two : (u p : Bool) (more : List ℕ) (a v : ℕ) → v < 64 → AreBytes more →
+    encode u p more ≡ a ∷ symbol u v ∷ padding p [ 61, 61 ] → v % 16 ≡ 0
+spare-two u p [] a v small fine same = absurd cc
+spare-two u p (x ∷ []) a v small fine same =
+    let equal : symbol u (x % 4 * 16) ≡ symbol u v = cc in
+      omega (symbol-injective u (x % 4 * 16) v omega small equal)
+spare-two u true (x ∷ y ∷ []) a v small fine same =
+    absurd (symbol-not_pad u (y % 16 * 4) omega cc)
+spare-two u false (x ∷ y ∷ []) a v small fine same = absurd cc
+spare-two u true (x ∷ y ∷ z ∷ more) a v small fine same =
+    let hz : z < 256 = fine.1.1.0 in absurd (symbol-not_pad u (y % 16 * 4 + z / 64) omega cc)
+spare-two u false (x ∷ y ∷ z ∷ more) a v small fine same = absurd cc
+
+spare-three : (u p : Bool) (more : List ℕ) (a b v : ℕ) → v < 64 → AreBytes more →
+    encode u p more ≡ a ∷ b ∷ symbol u v ∷ padding p [ 61 ] → v % 4 ≡ 0
+spare-three u p [] a b v small fine same = absurd cc
+spare-three u true (x ∷ []) a b v small fine same = absurd (symbol-not_pad u v small cc)
+spare-three u false (x ∷ []) a b v small fine same = absurd cc
+spare-three u p (x ∷ y ∷ []) a b v small fine same =
+    let equal : symbol u (y % 16 * 4) ≡ symbol u v = cc in
+      omega (symbol-injective u (y % 16 * 4) v omega small equal)
+spare-three u true (x ∷ y ∷ z ∷ more) a b v small fine same =
+    absurd (symbol-not_pad u (z % 64) omega cc)
+spare-three u false (x ∷ y ∷ z ∷ more) a b v small fine same = absurd cc
+
+-- The same, from what the code tests.
+pub refuses-two : (u p : Bool) (rest more : List ℕ) (a b v : ℕ) → rest ≡ a ∷ b ∷ padding p [ 61, 61 ] →
+    v < 64 → symbol u v ≡ b → AreBytes more → encode u p more ≡ rest → bit_and v 15 ≡ 0
+refuses-two u p rest more a b v text small is fine same =
+    low-4 v
+    ∙ spare-two u p more a v small fine
+        (same ∙ text ∙ ap (λ s. a ∷ s ∷ padding p [ 61, 61 ]) (sym is))
+
+pub refuses-three : (u p : Bool) (rest more : List ℕ) (a b c v : ℕ) →
+    rest ≡ a ∷ b ∷ c ∷ padding p [ 61 ] → v < 64 → symbol u v ≡ c → AreBytes more →
+    encode u p more ≡ rest → bit_and v 3 ≡ 0
+refuses-three u p rest more a b c v text small is fine same =
+    low-2 v
+    ∙ spare-three u p more a b v small fine
+        (same ∙ text ∙ ap (λ s. a ∷ b ∷ s ∷ padding p [ 61 ]) (sym is))
+
+-- ---- The bytes of the last group
+
+pub decodes-two : (u p : Bool) (rest done done1 : List ℕ) (a b va vb : ℕ) →
+    rest ≡ a ∷ b ∷ padding p [ 61, 61 ] → va < 64 → vb < 64 → symbol u va ≡ a → symbol u vb ≡ b →
+    bit_and vb 15 ≡ 0 → done1 ≡ done ++ [ bit_or (va * 2 ^ 2 % 2 ^ 8) (vb / 2 ^ 4) ] →
+    (more : List ℕ) × (done1 ≡ done ++ more) × AreBytes more × (encode u p more ≡ rest)
+decodes-two u p rest done done1 a b va vb text ha hb ea eb spare p1 =
+    let left : vb % 16 ≡ 0 = sym (low-4 vb) ∙ spare in
+    let x : ℕ = va * 4 + vb / 16 in
+    let one : x / 4 ≡ va = omega in
+    let two : x % 4 * 16 ≡ vb = omega in
+      ([ x ], p1 ∙ ap (λ n. done ++ [ n ]) (byte-1 va vb ha hb), (omega, tt),
+      rw (text, one, two, ea, eb) refl)
+
+pub decodes-three : (u p : Bool) (rest done done1 done2 : List ℕ) (a b c va vb vc : ℕ) →
+    rest ≡ a ∷ b ∷ c ∷ padding p [ 61 ] → va < 64 → vb < 64 → vc < 64 → symbol u va ≡ a →
+    symbol u vb ≡ b → symbol u vc ≡ c → bit_and vc 3 ≡ 0 →
+    done1 ≡ done ++ [ bit_or (va * 2 ^ 2 % 2 ^ 8) (vb / 2 ^ 4) ] →
+    done2 ≡ done1 ++ [ bit_or (bit_and vb 15 * 2 ^ 4 % 2 ^ 8) (vc / 2 ^ 2) ] →
+    (more : List ℕ) × (done2 ≡ done ++ more) × AreBytes more × (encode u p more ≡ rest)
+decodes-three u p rest done done1 done2 a b c va vb vc text ha hb hc ea eb ec spare p1 p2 =
+    let left : vc % 4 ≡ 0 = sym (low-2 vc) ∙ spare in
+    let x : ℕ = va * 4 + vb / 16 in
+    let y : ℕ = vb % 16 * 16 + vc / 4 in
+    let one : x / 4 ≡ va = omega in
+    let two : x % 4 * 16 + y / 16 ≡ vb = omega in
+    let three : y % 16 * 4 ≡ vc = omega in
+      ([ x, y ], p2 ∙ rw (p1, byte-1 va vb ha hb, byte-2 vb vc hc) (simp append_assoc refl),
+      (omega, (omega, tt)), rw (text, one, two, three, ea, eb, ec) refl)
+
+pub decodes-four : (u p : Bool) (rest done done1 done2 done3 : List ℕ) (a b c d va vb vc vd : ℕ) →
+    rest ≡ [ a, b, c, d ] → va < 64 → vb < 64 → vc < 64 → vd < 64 → symbol u va ≡ a →
+    symbol u vb ≡ b → symbol u vc ≡ c → symbol u vd ≡ d →
+    done1 ≡ done ++ [ bit_or (va * 2 ^ 2 % 2 ^ 8) (vb / 2 ^ 4) ] →
+    done2 ≡ done1 ++ [ bit_or (bit_and vb 15 * 2 ^ 4 % 2 ^ 8) (vc / 2 ^ 2) ] →
+    done3 ≡ done2 ++ [ bit_or (bit_and vc 3 * 2 ^ 6 % 2 ^ 8) vd ] →
+    (more : List ℕ) × (done3 ≡ done ++ more) × AreBytes more × (encode u p more ≡ rest)
+decodes-four u p rest done done1 done2 done3 a b c d va vb vc vd text ha hb hc hd ea eb ec ed p1 p2 p3 =
+    let x : ℕ = va * 4 + vb / 16 in
+    let y : ℕ = vb % 16 * 16 + vc / 4 in
+    let z : ℕ = vc % 4 * 64 + vd in
+      ([ x, y, z ],
+      p3 ∙ rw (p2, p1, byte-1 va vb ha hb, byte-2 vb vc hc, byte-3 vc vd hd) (simp append_assoc refl),
+      (omega, (omega, (omega, tt))),
+      group-back u p va vb vc vd a b c d [] ha hb hc hd ea eb ec ed ∙ sym text)

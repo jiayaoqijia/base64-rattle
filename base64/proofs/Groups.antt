@@ -1,12 +1,12 @@
 -- Lemmas on groups of three bytes and four symbols.
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌
 from Rattle.base64.specs use AreBytes, encode, padding, symbol
-from native.List use elements, get_or, length, lengths
-from std.Bool use Bool, cond, false, true
+from native.List use length
+from std.Bool use Bool, false, true
 from std.List use List, [], ◌++◌, ◌∷◌
-from std.Logic use inl, inr, ◌≢◌, ◌⊎◌
-from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from std.Logic use ◌≢◌
+from std.Path use ap, refl, sym, ◌≡◌
 
 -- Different values have different symbols, and no symbol is `=`.
 pub symbol-injective : (u : Bool) (v w : ℕ) → v < 64 → w < 64 → symbol u v ≡ symbol u w → v ≡ w

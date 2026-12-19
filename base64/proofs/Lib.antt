@@ -1,10 +1,335 @@
+-- The answers to the goals that the default tactic leaves. The lemmas that they cite are beside this
+-- file, and `Vectors` checks the spec itself against the RFC's examples.
+
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Groups
+pub mod Last
+pub mod Steps
 pub mod Vectors
 
+from Prim.Native.Nat use ℕ, ◌<◌
+from Rattle.base64.crate.needs use
+    decode-loop-rest-preserved-goal, decode-returns-clause-decodes-goal,
+    decode-returns-clause-refuses-goal, decode-returns-then-d-ge64-clause-refuses-goal,
+    decode_last-returns-clause-decodes-goal, decode_last-returns-then-b-ne0-clause-refuses-goal,
+    decode_last-returns-then-c-ne0-clause-refuses-goal,
+    decode_last-returns-then-count-eq2-clause-decodes-goal,
+    decode_last-returns-then-count-eq3-clause-decodes-goal, encode-loop-rest-preserved-goal,
+    encode-returns-goal, encode-symbol-2-requires-goal, encode-symbol-3-requires-goal,
+    symbol-returns-goal, value-returns-clause-found-goal, value-returns-clause-missing-goal
+from Rattle.base64.crate.proofs.Last use
+    decodes-four, decodes-three, decodes-two, refuses-three, refuses-two, text-four, text-three,
+    text-two
+from Rattle.base64.crate.proofs.Steps use
+    decode-step, encode-one, encode-step, encode-two, finish-cut, finish-decodes, nothing-left,
+    refuses-group, second-bits, third-bits
+from Rattle.base64.specs use AreBytes, encode, padding, symbol
 from Rattle.core.specs.Lemmas.Auto use auto
-from std.List use append-nil, append_assoc
+from native.List use length
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
+
+-- ---- One symbol
+
+pub symbol-returns {𝓁} : symbol-returns-goal {𝓁}
+unfolding symbol
+symbol-returns known = grind_qf
+
+pub value-returns-clause-found {𝓁} : value-returns-clause-found-goal {𝓁}
+unfolding symbol
+value-returns-clause-found known = grind_qf
+
+pub value-returns-clause-missing {𝓁} : value-returns-clause-missing-goal {𝓁}
+unfolding symbol
+value-returns-clause-missing known = grind_qf
+
+-- ---- Encoding
+
+pub encode-symbol-2-requires {𝓁} : encode-symbol-2-requires-goal {𝓁}
+encode-symbol-2-requires known =
+    rw (second-bits known.element-rest.value known.element-rest-2.value known.ranges-rest-2.value)
+      (omega known.ranges-rest-2.value)
+
+pub encode-symbol-3-requires {𝓁} : encode-symbol-3-requires-goal {𝓁}
+encode-symbol-3-requires known =
+    rw (third-bits known.element-rest-2.value known.element-rest-3.value known.ranges-rest-3.value)
+      (omega known.ranges-rest-3.value)
+
+pub encode-loop-rest-preserved {𝓁} : encode-loop-rest-preserved-goal {𝓁}
+encode-loop-rest-preserved known =
+    encode-step known.args.config.is_url_safe known.args.config.is_padded known.loop-rest.text
+      known.borrow-push.new known.borrow-push-2.new known.borrow-push-3.new known.borrow-push-4.new
+      known.loop-rest.rest.now known.split_at-rest.result.1.now known.element-rest.value
+      known.element-rest-2.value known.element-rest-3.value known.symbol.result known.symbol-2.result
+      known.symbol-3.result known.symbol-4.result known.element-rest.is known.element-rest-2.is
+      known.element-rest-3.is known.ranges-rest-2.value known.ranges-rest-3.value
+      known.symbol.ensures.value known.symbol-2.ensures.value known.symbol-3.ensures.value
+      known.symbol-4.ensures.value known.push.ensures.value known.push-2.ensures.value
+      known.push-3.ensures.value known.push-4.ensures.value known.split_at-rest.ensures.rest
+    ∙ known.loop-rest.invariant
+
+pub encode-returns {𝓁} : encode-returns-goal {𝓁}
+encode-returns known =
+    elim known.if-len-eq1.branch [
+      | inl way ↦
+        way.text-is
+        ∙ elim way.if-is_padded.branch [
+            | inl w ↦
+              rw w.if-is_padded.is
+                (w.text-is ∙ w.push-then-is_padded-2.ensures.value
+                ∙ ap (λ l. l ++ [ 61 ]) w.push-then-is_padded.ensures.value
+                ∙ append_assoc way.borrow-push-then-len-eq1-2.new [ 61 ] [ 61 ])
+            | inr w ↦ rw w.if-is_padded.is (w.text-is ∙ simp append-nil refl)
+          ]
+        ∙ encode-one known.args.config.is_url_safe known.args.config.is_padded known.loop-rest.text
+            way.borrow-push-then-len-eq1.new way.borrow-push-then-len-eq1-2.new
+            known.loop-rest.rest.now way.element-rest.value way.symbol-then-len-eq1.result
+            way.symbol-then-len-eq1-2.result way.element-rest.is
+            (sym known.len-2.ensures.value ∙ way.if-len-eq1.is)
+            way.symbol-then-len-eq1.ensures.value way.symbol-then-len-eq1-2.ensures.value
+            way.push-then-len-eq1.ensures.value way.push-then-len-eq1-2.ensures.value
+        ∙ known.loop-rest.invariant
+      | inr way ↦
+        way.text-is
+        ∙ elim way.if-len-eq2.branch [
+            | inl two ↦
+              two.text-is
+              ∙ elim two.if-is_padded-then-len-eq2.branch [
+                  | inl w ↦
+                    rw w.if-is_padded-then-len-eq2.is (w.text-is ∙ w.push-then-is_padded-3.ensures.value)
+                  | inr w ↦ rw w.if-is_padded-then-len-eq2.is (w.text-is ∙ simp append-nil refl)
+                ]
+              ∙ encode-two known.args.config.is_url_safe known.args.config.is_padded
+                  known.loop-rest.text two.borrow-push-then-len-eq2.new
+                  two.borrow-push-then-len-eq2-2.new two.borrow-push-then-len-eq2-3.new
+                  known.loop-rest.rest.now two.element-rest.value two.element-rest-2.value
+                  two.symbol-then-len-eq2.result two.symbol-then-len-eq2-2.result
+                  two.symbol-then-len-eq2-3.result two.element-rest.is two.element-rest-2.is
+                  (sym way.len-else-len-eq1.ensures.value ∙ two.if-len-eq2.is)
+                  two.ranges-rest-2.value two.symbol-then-len-eq2.ensures.value
+                  two.symbol-then-len-eq2-2.ensures.value two.symbol-then-len-eq2-3.ensures.value
+                  two.push-then-len-eq2.ensures.value two.push-then-len-eq2-2.ensures.value
+                  two.push-then-len-eq2-3.ensures.value
+            | inr other ↦
+              let none : known.loop-rest.rest.now ≡ [] =
+                nothing-left known.loop-rest.rest.now
+                  (omega (known.loop-rest-test.is, known.len.ensures.value, way.if-len-eq1.is,
+                    known.len-2.ensures.value, other.if-len-eq2.is,
+                    way.len-else-len-eq1.ensures.value)) in
+                rw none (other.text-is ∙ simp append-nil refl)
+          ]
+        ∙ known.loop-rest.invariant
+    ]
+
+-- ---- Decoding
+
+pub decode-returns-then-d-ge64-clause-refuses {𝓁} : decode-returns-then-d-ge64-clause-refuses-goal {𝓁}
+decode-returns-then-d-ge64-clause-refuses known _ _ all fine same =
+    let found :
+        ((v : ℕ) × (v < 64) × (symbol known.args.config.is_url_safe v ≡ known.element-rest.value))
+          × ((v : ℕ) × (v < 64) × (symbol known.args.config.is_url_safe v ≡ known.element-rest-2.value))
+          × ((v : ℕ) × (v < 64) × (symbol known.args.config.is_url_safe v ≡ known.element-rest-3.value))
+          × ((v : ℕ) × (v < 64) × (symbol known.args.config.is_url_safe v ≡ known.element-rest-4.value)) =
+      refuses-group known.args.config.is_url_safe known.args.config.is_padded known.loop-rest.bytes
+        known.loop-rest.rest.now known.args.text.now all known.element-rest.value
+        known.element-rest-2.value known.element-rest-3.value known.element-rest-4.value
+        known.loop-rest.invariant.0 known.loop-rest.invariant.1 known.loop-rest.invariant.2
+        known.element-rest.is known.element-rest-2.is known.element-rest-3.is known.element-rest-4.is
+        (omega (known.loop-rest-test.is, known.len.ensures.value)) fine same in
+      elim known.after-if-a-ge64-2.branch [
+        | inl w1 ↦ elim w1.after-if-a-ge64-3.branch [
+          | inl w2 ↦ elim w2.after-if-a-ge64-4.branch [
+            | inl w3 ↦ known.value.ensures.missing w3.if-a-ge64.is found.0.0 found.0.1 found.0.2
+            | inr w3 ↦ known.value-2.ensures.missing w3.if-b-ge64.is found.1.0 found.1.1 found.1.2
+          ]
+          | inr w2 ↦ known.value-3.ensures.missing w2.if-c-ge64.is found.2.0 found.2.1 found.2.2
+        ]
+        | inr w1 ↦ known.value-4.ensures.missing w1.if-d-ge64.is found.3.0 found.3.1 found.3.2
+      ]
+
+pub decode-loop-rest-preserved {𝓁} : decode-loop-rest-preserved-goal {𝓁}
+decode-loop-rest-preserved known =
+    decode-step known.args.config.is_url_safe known.args.config.is_padded known.loop-rest.bytes
+      known.borrow-push.new known.borrow-push-2.new known.borrow-push-3.new known.loop-rest.rest.now
+      known.split_at-rest.result.1.now known.args.text.now known.element-rest.value
+      known.element-rest-2.value known.element-rest-3.value known.element-rest-4.value
+      known.value.result known.value-2.result known.value-3.result known.value-4.result
+      known.loop-rest.invariant.0 known.loop-rest.invariant.1 known.loop-rest.invariant.2
+      known.element-rest.is known.element-rest-2.is known.element-rest-3.is known.element-rest-4.is
+      known.if-a-ge64.is known.if-b-ge64.is known.if-c-ge64.is known.if-d-ge64.is
+      (known.value.ensures.found known.if-a-ge64.is) (known.value-2.ensures.found known.if-b-ge64.is)
+      (known.value-3.ensures.found known.if-c-ge64.is) (known.value-4.ensures.found known.if-d-ge64.is)
+      known.push.ensures.value known.push-2.ensures.value known.push-3.ensures.value
+      known.split_at-rest.ensures.rest
+
+pub decode-returns-clause-decodes {𝓁} : decode-returns-clause-decodes-goal {𝓁}
+decode-returns-clause-decodes known all is =
+    elim known.if-decode_last.branch [
+      | inl way ↦
+        let is_all : all ≡ known.borrow-decode_last.new = cc only (is, way.value-is) in
+        let last :
+            (more : List ℕ) × (known.borrow-decode_last.new ≡ known.loop-rest.bytes ++ more)
+              × AreBytes more
+              × (encode known.args.config.is_url_safe known.args.config.is_padded more
+                ≡ known.loop-rest.rest.now) =
+          known.decode_last.ensures.decodes way.if-decode_last.is in
+          finish-decodes known.args.config.is_url_safe known.args.config.is_padded
+            known.loop-rest.bytes known.loop-rest.rest.now known.args.text.now last.0 all
+            known.loop-rest.invariant.0 known.loop-rest.invariant.1 known.loop-rest.invariant.2
+            (is_all ∙ last.1) last.2 last.3
+      | inr way ↦ absurd (cc only (is, way.value-is))
+    ]
+
+pub decode-returns-clause-refuses {𝓁} : decode-returns-clause-refuses-goal {𝓁}
+decode-returns-clause-refuses known _ is all fine same =
+    elim known.if-decode_last.branch [
+      | inl way ↦ cc only (is, way.value-is)
+      | inr way ↦
+        let cut :
+            (more : List ℕ) × (all ≡ known.loop-rest.bytes ++ more) × AreBytes more
+              × (encode known.args.config.is_url_safe known.args.config.is_padded more
+                ≡ known.loop-rest.rest.now) =
+          finish-cut known.args.config.is_url_safe known.args.config.is_padded known.loop-rest.bytes
+            known.loop-rest.rest.now known.args.text.now all known.loop-rest.invariant.0
+            known.loop-rest.invariant.1 known.loop-rest.invariant.2 fine same in
+          known.decode_last.ensures.refuses way.if-decode_last.is cut.0 cut.2 cut.3
+    ]
+
+pub decode_last-returns-then-b-ne0-clause-refuses {𝓁} : decode_last-returns-then-b-ne0-clause-refuses-goal {𝓁}
+decode_last-returns-then-b-ne0-clause-refuses known _ more fine same =
+    let text : known.args.rest.now
+        ≡ known.element-rest.value ∷ known.element-rest-2.value ∷ padding known.args.config.is_padded [ 61, 61 ] =
+      text-two known.args.config.is_padded known.args.rest.now known.element-rest.value
+        known.element-rest-2.value known.element-rest.is known.element-rest-2.is
+        (elim known.if-is_padded.branch [
+          | inl way ↦ elim way.if-rest-eq61.branch [
+            | inl w ↦ elim w.if-rest-eq61-then-rest-eq61.branch [
+              | inl v ↦
+                inl (way.if-is_padded.is, sym known.len-count.ensures.value ∙ way.if-count-ne4.is,
+                  w.element-rest-4.is ∙ ap some v.if-rest-eq61-then-rest-eq61.is,
+                  way.element-rest-3.is ∙ ap some w.if-rest-eq61.is)
+              | inr v ↦
+                absurd (omega (known.if-count-eq2.is, way.count-is, w.count-is, v.value-is))
+            ]
+            | inr w ↦
+              absurd (omega (known.if-count-eq2.is, way.count-is, w.count-is, way.if-count-ne4.is))
+          ]
+          | inr way ↦
+            inr (way.if-is_padded.is,
+              sym known.len-count.ensures.value ∙ sym way.count-is ∙ known.if-count-eq2.is)
+        ]) in
+      known.if-b-ne0.is
+        (refuses-two known.args.config.is_url_safe known.args.config.is_padded known.args.rest.now more
+          known.element-rest.value known.element-rest-2.value known.value-2.result text
+          known.if-b-ge64.is (known.value-2.ensures.found known.if-b-ge64.is) fine same)
+
+pub decode_last-returns-then-count-eq2-clause-decodes {𝓁} : decode_last-returns-then-count-eq2-clause-decodes-goal {𝓁}
+decode_last-returns-then-count-eq2-clause-decodes known _ =
+    let text : known.args.rest.now
+        ≡ known.element-rest.value ∷ known.element-rest-2.value ∷ padding known.args.config.is_padded [ 61, 61 ] =
+      text-two known.args.config.is_padded known.args.rest.now known.element-rest.value
+        known.element-rest-2.value known.element-rest.is known.element-rest-2.is
+        (elim known.if-is_padded.branch [
+          | inl way ↦ elim way.if-rest-eq61.branch [
+            | inl w ↦ elim w.if-rest-eq61-then-rest-eq61.branch [
+              | inl v ↦
+                inl (way.if-is_padded.is, sym known.len-count.ensures.value ∙ way.if-count-ne4.is,
+                  w.element-rest-4.is ∙ ap some v.if-rest-eq61-then-rest-eq61.is,
+                  way.element-rest-3.is ∙ ap some w.if-rest-eq61.is)
+              | inr v ↦
+                absurd (omega (known.if-count-eq2.is, way.count-is, w.count-is, v.value-is))
+            ]
+            | inr w ↦
+              absurd (omega (known.if-count-eq2.is, way.count-is, w.count-is, way.if-count-ne4.is))
+          ]
+          | inr way ↦
+            inr (way.if-is_padded.is,
+              sym known.len-count.ensures.value ∙ sym way.count-is ∙ known.if-count-eq2.is)
+        ]) in
+      decodes-two known.args.config.is_url_safe known.args.config.is_padded known.args.rest.now
+        known.args.bytes.old known.args.bytes.new known.element-rest.value known.element-rest-2.value
+        known.value.result known.value-2.result text known.if-a-ge64.is known.if-b-ge64.is
+        (known.value.ensures.found known.if-a-ge64.is) (known.value-2.ensures.found known.if-b-ge64.is)
+        known.if-b-ne0.is known.push.ensures.value
+
+pub decode_last-returns-then-c-ne0-clause-refuses {𝓁} : decode_last-returns-then-c-ne0-clause-refuses-goal {𝓁}
+decode_last-returns-then-c-ne0-clause-refuses known _ more fine same =
+    let text : known.args.rest.now
+        ≡ known.element-rest.value ∷ known.element-rest-2.value ∷ known.element-rest-3.value
+          ∷ padding known.args.config.is_padded [ 61 ] =
+      text-three known.args.config.is_padded known.args.rest.now known.element-rest.value
+        known.element-rest-2.value known.element-rest-3.value known.element-rest.is
+        known.element-rest-2.is known.element-rest-3.is
+        (elim known.if-is_padded.branch [
+          | inl way ↦ elim way.if-rest-eq61.branch [
+            | inl w ↦
+              inl (way.if-is_padded.is, sym known.len-count.ensures.value ∙ way.if-count-ne4.is,
+                way.element-rest-3.is ∙ ap some w.if-rest-eq61.is)
+            | inr w ↦
+              absurd (omega (known.if-count-eq3.is, way.count-is, w.count-is, way.if-count-ne4.is))
+          ]
+          | inr way ↦
+            inr (way.if-is_padded.is,
+              sym known.len-count.ensures.value ∙ sym way.count-is ∙ known.if-count-eq3.is)
+        ]) in
+      known.if-c-ne0.is
+        (refuses-three known.args.config.is_url_safe known.args.config.is_padded known.args.rest.now more
+          known.element-rest.value known.element-rest-2.value known.element-rest-3.value
+          known.value-c.result text known.if-c-ge64.is (known.value-c.ensures.found known.if-c-ge64.is)
+          fine same)
+
+pub decode_last-returns-then-count-eq3-clause-decodes {𝓁} : decode_last-returns-then-count-eq3-clause-decodes-goal {𝓁}
+decode_last-returns-then-count-eq3-clause-decodes known _ =
+    let text : known.args.rest.now
+        ≡ known.element-rest.value ∷ known.element-rest-2.value ∷ known.element-rest-3.value
+          ∷ padding known.args.config.is_padded [ 61 ] =
+      text-three known.args.config.is_padded known.args.rest.now known.element-rest.value
+        known.element-rest-2.value known.element-rest-3.value known.element-rest.is
+        known.element-rest-2.is known.element-rest-3.is
+        (elim known.if-is_padded.branch [
+          | inl way ↦ elim way.if-rest-eq61.branch [
+            | inl w ↦
+              inl (way.if-is_padded.is, sym known.len-count.ensures.value ∙ way.if-count-ne4.is,
+                way.element-rest-3.is ∙ ap some w.if-rest-eq61.is)
+            | inr w ↦
+              absurd (omega (known.if-count-eq3.is, way.count-is, w.count-is, way.if-count-ne4.is))
+          ]
+          | inr way ↦
+            inr (way.if-is_padded.is,
+              sym known.len-count.ensures.value ∙ sym way.count-is ∙ known.if-count-eq3.is)
+        ]) in
+      decodes-three known.args.config.is_url_safe known.args.config.is_padded known.args.rest.now
+        known.args.bytes.old known.borrow-push-then-count-eq3.new known.args.bytes.new
+        known.element-rest.value known.element-rest-2.value known.element-rest-3.value
+        known.value.result known.value-2.result known.value-c.result text known.if-a-ge64.is
+        known.if-b-ge64.is known.if-c-ge64.is (known.value.ensures.found known.if-a-ge64.is)
+        (known.value-2.ensures.found known.if-b-ge64.is) (known.value-c.ensures.found known.if-c-ge64.is)
+        known.if-c-ne0.is known.push-then-count-eq3.ensures.value known.push-then-count-eq3-2.ensures.value
+
+pub decode_last-returns-clause-decodes {𝓁} : decode_last-returns-clause-decodes-goal {𝓁}
+decode_last-returns-clause-decodes known _ =
+    let size : length known.args.rest.now ≡ 4 =
+      elim known.if-is_padded.branch [
+        | inl way ↦ sym known.len-count.ensures.value ∙ way.if-count-ne4.is
+        | inr way ↦
+          omega (known.requires, known.if-len-lt2.is, known.len-2.ensures.value, way.count-is,
+            known.len-count.ensures.value, known.if-count-eq2.is, known.if-count-eq3.is)
+      ] in
+      decodes-four known.args.config.is_url_safe known.args.config.is_padded known.args.rest.now
+        known.args.bytes.old known.borrow-push-2.new known.borrow-push-3.new known.args.bytes.new
+        known.element-rest.value known.element-rest-2.value known.element-rest-3.value
+        known.element-rest-4.value known.value.result known.value-2.result known.value-c.result
+        known.value-d.result
+        (text-four known.args.rest.now known.element-rest.value known.element-rest-2.value
+          known.element-rest-3.value known.element-rest-4.value known.element-rest.is
+          known.element-rest-2.is known.element-rest-3.is known.element-rest-4.is size)
+        known.if-a-ge64.is known.if-b-ge64.is known.if-c-ge64.is known.if-d-ge64.is
+        (known.value.ensures.found known.if-a-ge64.is) (known.value-2.ensures.found known.if-b-ge64.is)
+        (known.value-c.ensures.found known.if-c-ge64.is) (known.value-d.ensures.found known.if-d-ge64.is)
+        known.push-2.ensures.value known.push-3.ensures.value known.push-4.ensures.value

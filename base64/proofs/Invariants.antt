@@ -3,7 +3,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Prim.Native.Nat use ℕ, ◌%◌
+from Prim.Native.Nat use ◌%◌
 from Rattle.base64.crate.given use decode-given, encode-given
 use Rattle.base64.specs as specs
 from native.List use length

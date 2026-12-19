@@ -3,8 +3,9 @@
 Base64 in [Rattle](https://github.com/anthropics/rattle), with the standard and its padding, the
 URL-safe alphabet, and both without padding. It follows [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648).
 
-**Status: the proof isn't finished.** The code compiles and passes its tests, and the proof checker
-accepts the specification and the lemmas about it. It hasn't yet accepted the code's own contracts.
+**Status: every proof goal is answered, and the full build still has to confirm it.** Rattle's prover
+accepts an answer for each goal in its trial run (`bazel run //base64:base64.dev`). Only `bazel build`
+gives a verdict, and it hasn't finished on this version yet.
 
 ## What the contracts say
 
