@@ -1,0 +1,31 @@
+// Copyright 2026 The base64-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Encodes and decodes, and proves something about a function that does.
+
+ghost { from Rattle.base64.specs use encode as encoded };
+
+use base64::STANDARD;
+
+/// The value of an `Authorization` header. The contract says that it's `Basic ` and then the base64.
+#[total]
+pub fn basic(user_and_password: &[u8]) -> Vec<u8>
+    ensures { result ≡ [ 66, 97, 115, 105, 99, 32 ] ++ encoded false true user_and_password.now }
+{
+    let mut header = Vec::new();
+    header.extend_from_slice(b"Basic ");
+    header.extend_from_slice(&base64::encode(user_and_password, STANDARD));
+    header
+}
+
+#[unconfined]
+fn main() {
+    assert!(base64::encode(b"hello", STANDARD) == b"aGVsbG8=");
+    match base64::decode(b"aGVsbG8=", STANDARD) {
+        Ok(bytes) => assert!(bytes == b"hello"),
+        Err(_) => unreachable!(),
+    }
+    assert!(base64::decode(b"aGVsbG8", STANDARD).is_err());
+    assert!(basic(b"ada:secret") == b"Basic YWRhOnNlY3JldA==");
+    println!("every text is right");
+}

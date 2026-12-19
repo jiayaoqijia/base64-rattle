@@ -1,3 +1,6 @@
+-- Copyright 2026 The base64-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
 -- What one step of each loop does, and what the last symbols of a text allow.
 
 from Prim.Native.Nat use bit_and, bit_or, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌

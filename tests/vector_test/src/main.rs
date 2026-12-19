@@ -1,3 +1,6 @@
+// Copyright 2026 The base64-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Runs the decoder and the encoder over the files named on the command line, which make_vectors.py
 // wrote. Its first lines say how to read them.
 

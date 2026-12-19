@@ -1,3 +1,6 @@
+-- Copyright 2026 The base64-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
 -- Base64, as RFC 4648 defines it. The section numbers are that document's.
 --
 -- A byte is a number below 256, and text is the list of its ASCII codes. This file is all that a

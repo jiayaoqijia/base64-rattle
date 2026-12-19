@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2026 The base64-rattle Authors
+# SPDX-License-Identifier: GPL-3.0-only
 """Writes tests/vectors/random.txt with Python's own base64, as a second opinion on the Rattle code.
 
 Each line is an alphabet (S or U), P for padded or N, the text, and the bytes in hex, or `!` if the

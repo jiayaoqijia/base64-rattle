@@ -1,3 +1,6 @@
+// Copyright 2026 The base64-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Base64, proved to be what RFC 4648 defines.
 //!
 //! `decode` accepts a text exactly when `encode` can write it, and gives the bytes that it came from.

@@ -1,3 +1,6 @@
+-- Copyright 2026 The base64-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
 -- Lemmas on groups of three bytes and four symbols.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌

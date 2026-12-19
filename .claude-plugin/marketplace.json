@@ -1,0 +1,15 @@
+{
+  "name": "base64-rattle",
+  "owner": {
+    "name": "jiayaoqijia",
+    "url": "https://github.com/jiayaoqijia"
+  },
+  "description": "Use base64-rattle, a base64 encoder and strict decoder for Rattle that is proved to be what RFC 4648 defines.",
+  "plugins": [
+    {
+      "name": "base64-rattle",
+      "source": "./",
+      "description": "Use base64-rattle, a base64 encoder and strict decoder for Rattle that is proved to be what RFC 4648 defines."
+    }
+  ]
+}
