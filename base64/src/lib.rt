@@ -1,0 +1,189 @@
+//! Base64, proved to be what RFC 4648 defines.
+//!
+//! `decode` accepts a text exactly when `encode` can write it, and gives the bytes that it came from.
+//! So decoding undoes encoding, no two texts give the same bytes, and nothing else is let through:
+//! not a stray symbol, not missing or extra padding, and not a last symbol with bits left over.
+//!
+//! Nothing here panics, reads outside a slice or overflows, and everything ends.
+
+#![targets("x86_64-linux")]
+#![total]
+
+/// Which alphabet to use, and whether to write and expect `=`.
+#[derive(Clone, Copy)]
+pub struct Config {
+    pub is_url_safe: bool,
+    pub is_padded: bool,
+}
+
+pub const STANDARD: Config = Config { is_url_safe: false, is_padded: true };
+pub const STANDARD_NO_PAD: Config = Config { is_url_safe: false, is_padded: false };
+pub const URL_SAFE: Config = Config { is_url_safe: true, is_padded: true };
+pub const URL_SAFE_NO_PAD: Config = Config { is_url_safe: true, is_padded: false };
+
+/// The text isn't base64 of this kind.
+#[derive(Clone, Copy)]
+pub struct DecodeError;
+
+const PAD: u8 = 61;
+
+#[inline(always)]
+fn symbol(is_url_safe: bool, v: u8) -> u8
+    requires { v < 64 }
+    ensures { result ≡ specs.symbol is_url_safe v }
+{
+    if v < 26 {
+        65 + v
+    } else if v < 52 {
+        71 + v
+    } else if v < 62 {
+        v - 4
+    } else if v == 62 {
+        if is_url_safe { 45 } else { 43 }
+    } else {
+        if is_url_safe { 95 } else { 47 }
+    }
+}
+
+pub fn encode(bytes: &[u8], config: Config) -> Vec<u8>
+    ensures { result ≡ specs.encode config.is_url_safe config.is_padded bytes.now }
+{
+    let u = config.is_url_safe;
+    let mut text = Vec::new();
+    let mut rest = bytes;
+    while rest.len() >= 3 {
+        let (x, y, z) = (rest[0], rest[1], rest[2]);
+        text.push(symbol(u, x >> 2));
+        text.push(symbol(u, (x & 3) << 4 | y >> 4));
+        text.push(symbol(u, (y & 15) << 2 | z >> 6));
+        text.push(symbol(u, z & 63));
+        rest = rest.split_at(3).1;
+    }
+    if rest.len() == 1 {
+        let x = rest[0];
+        text.push(symbol(u, x >> 2));
+        text.push(symbol(u, (x & 3) << 4));
+        if config.is_padded {
+            text.push(PAD);
+            text.push(PAD);
+        }
+    } else if rest.len() == 2 {
+        let (x, y) = (rest[0], rest[1]);
+        text.push(symbol(u, x >> 2));
+        text.push(symbol(u, (x & 3) << 4 | y >> 4));
+        text.push(symbol(u, (y & 15) << 2));
+        if config.is_padded {
+            text.push(PAD);
+        }
+    }
+    text
+}
+
+/// The value of a symbol, or 64 if it isn't one.
+#[inline(always)]
+fn value(is_url_safe: bool, c: u8) -> u8
+    ensures found { result < 64 → specs.symbol is_url_safe result ≡ c }
+    ensures missing { 64 ≤ result → (v : ℕ) → v < 64 → specs.symbol is_url_safe v ≢ c }
+{
+    if 65 <= c && c <= 90 {
+        c - 65
+    } else if 97 <= c && c <= 122 {
+        c - 71
+    } else if 48 <= c && c <= 57 {
+        c + 4
+    } else if c == (if is_url_safe { 45 } else { 43 }) {
+        62
+    } else if c == (if is_url_safe { 95 } else { 47 }) {
+        63
+    } else {
+        64
+    }
+}
+
+pub fn decode(text: &[u8], config: Config) -> Result<Vec<u8>, DecodeError>
+    ensures decodes {
+        (bytes : List ℕ) → result ≡ Ok bytes →
+          specs.AreBytes bytes × (specs.encode config.is_url_safe config.is_padded bytes ≡ text.now)
+    }
+    ensures refuses {
+        (e : types.DecodeError) → result ≡ Err e → (bytes : List ℕ) → specs.AreBytes bytes →
+          specs.encode config.is_url_safe config.is_padded bytes ≢ text.now
+    }
+{
+    let u = config.is_url_safe;
+    let mut bytes = Vec::new();
+    let mut rest = text;
+    while rest.len() > 4 {
+        let (a, b, c, d) = (value(u, rest[0]), value(u, rest[1]), value(u, rest[2]), value(u, rest[3]));
+        if a >= 64 || b >= 64 || c >= 64 || d >= 64 {
+            return Err(DecodeError);
+        }
+        bytes.push(a << 2 | b >> 4);
+        bytes.push((b & 15) << 4 | c >> 2);
+        bytes.push((c & 3) << 6 | d);
+        rest = rest.split_at(4).1;
+    }
+    if decode_last(rest, config, &mut bytes) { Ok(bytes) } else { Err(DecodeError) }
+}
+
+/// Decodes at most four symbols, and says whether they are a whole end of a text.
+fn decode_last(rest: &[u8], config: Config, bytes: &mut Vec<u8>) -> bool
+    requires { length rest.now ≤ 4 }
+    ensures decodes {
+        result ≡ true → (more : List ℕ) × (bytes.new ≡ bytes.old ++ more) × specs.AreBytes more
+          × (specs.encode config.is_url_safe config.is_padded more ≡ rest.now)
+    }
+    ensures refuses {
+        result ≡ false → (more : List ℕ) → specs.AreBytes more →
+          specs.encode config.is_url_safe config.is_padded more ≢ rest.now
+    }
+{
+    let u = config.is_url_safe;
+    if rest.len() == 0 {
+        return true;
+    }
+    if rest.len() < 2 {
+        return false;
+    }
+    let (a, b) = (value(u, rest[0]), value(u, rest[1]));
+    if a >= 64 || b >= 64 {
+        return false;
+    }
+    // How many of the symbols aren't padding.
+    let mut count = rest.len();
+    if config.is_padded {
+        if count != 4 {
+            return false;
+        }
+        if rest[3] == PAD {
+            count = if rest[2] == PAD { 2 } else { 3 };
+        }
+    }
+    if count == 2 {
+        if b & 15 != 0 {
+            return false;
+        }
+        bytes.push(a << 2 | b >> 4);
+        return true;
+    }
+    let c = value(u, rest[2]);
+    if c >= 64 {
+        return false;
+    }
+    if count == 3 {
+        if c & 3 != 0 {
+            return false;
+        }
+        bytes.push(a << 2 | b >> 4);
+        bytes.push((b & 15) << 4 | c >> 2);
+        return true;
+    }
+    let d = value(u, rest[3]);
+    if d >= 64 {
+        return false;
+    }
+    bytes.push(a << 2 | b >> 4);
+    bytes.push((b & 15) << 4 | c >> 2);
+    bytes.push((c & 3) << 6 | d);
+    true
+}

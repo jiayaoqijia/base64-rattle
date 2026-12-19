@@ -1,0 +1,42 @@
+-- The test vectors of RFC 4648, section 10, and one for the symbols that the alphabets don't share.
+
+from Rattle.base64.specs use encode, symbol
+from std.Bool use false, true
+from std.List use [], ◌∷◌
+from std.Path use refl, ◌≡◌
+
+pub rfc-empty : encode false true [] ≡ []
+unfolding symbol
+rfc-empty = refl
+
+pub rfc-f : encode false true [ 102 ] ≡ [ 90, 103, 61, 61 ]
+unfolding symbol
+rfc-f = refl
+
+pub rfc-fo : encode false true [ 102, 111 ] ≡ [ 90, 109, 56, 61 ]
+unfolding symbol
+rfc-fo = refl
+
+pub rfc-foo : encode false true [ 102, 111, 111 ] ≡ [ 90, 109, 57, 118 ]
+unfolding symbol
+rfc-foo = refl
+
+pub rfc-foob : encode false true [ 102, 111, 111, 98 ] ≡ [ 90, 109, 57, 118, 89, 103, 61, 61 ]
+unfolding symbol
+rfc-foob = refl
+
+pub rfc-fooba : encode false true [ 102, 111, 111, 98, 97 ] ≡ [ 90, 109, 57, 118, 89, 109, 69, 61 ]
+unfolding symbol
+rfc-fooba = refl
+
+pub rfc-foobar : encode false true [ 102, 111, 111, 98, 97, 114 ] ≡ [ 90, 109, 57, 118, 89, 109, 70, 121 ]
+unfolding symbol
+rfc-foobar = refl
+
+pub standard-ends : encode false true [ 251, 255, 254, 255 ] ≡ [ 43, 47, 47, 43, 47, 119, 61, 61 ]
+unfolding symbol
+standard-ends = refl
+
+pub url-ends : encode true false [ 251, 255, 254, 255 ] ≡ [ 45, 95, 95, 45, 95, 119 ]
+unfolding symbol
+url-ends = refl

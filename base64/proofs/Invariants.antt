@@ -1,0 +1,28 @@
+-- What each loop keeps, and why it ends.
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌%◌
+from Rattle.base64.crate.given use decode-given, encode-given
+use Rattle.base64.specs as specs
+from native.List use length
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+
+abbrev pub encode {𝓁} : encode-given {𝓁, _}
+encode = record {
+  loop-rest = λ now.
+    now.text ++ specs.encode now.config.is_url_safe now.config.is_padded now.rest.now
+      ≡ specs.encode now.config.is_url_safe now.config.is_padded now.bytes.now;
+  loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub decode {𝓁} : decode-given {𝓁, _}
+decode = record {
+  loop-rest = λ now.
+    specs.AreBytes now.bytes × (length now.bytes % 3 ≡ 0)
+    × (specs.encode now.config.is_url_safe now.config.is_padded now.bytes ++ now.rest.now
+      ≡ now.text.now);
+  loop-rest-measure = λ now. length now.rest;
+}
