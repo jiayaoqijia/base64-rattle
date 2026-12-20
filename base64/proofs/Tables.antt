@@ -1,0 +1,144 @@
+-- Copyright 2026 The base64-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- Every table has the right entries. The proof checker computes the symbol of each of the 64 values.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Tables {𝓁} ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use bit_and, min, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌, ◌^◌
+from Rattle.base64.crate.contracts {𝓁} use
+    table-STANDARD_SYMBOLS-value, table-STANDARD_VALUES-value, table-URL_SAFE_SYMBOLS-value,
+    table-URL_SAFE_VALUES-value, wide-STANDARD_BACK-value, wide-STANDARD_STEPS-value,
+    wide-URL_SAFE_BACK-value, wide-URL_SAFE_STEPS-value
+from Rattle.base64.crate.proofs.Lanes use every, every_is
+from Rattle.base64.specs use symbol
+from native.Bool use eqb, ltb
+from native.List use drop, get_elem?, get_elem?-eq-get_or, get_or, length, take
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌≢◌
+from std.Option use some
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+-- ---- The table of symbols
+
+abbrev has_symbols : Bool → List ℕ → Bool
+has_symbols u table = every 64 λ v. eqb (get_or table v 0) (symbol u v)
+
+abbrev pub symbols : Bool → List ℕ
+symbols u = cond u table-URL_SAFE_SYMBOLS-value.now table-STANDARD_SYMBOLS-value.now
+
+symbols_right : (u : Bool) → has_symbols u (symbols u) ≡ true
+unfolding symbol
+symbols_right true = refl
+symbols_right false = refl
+
+pub symbol_is : (u : Bool) (v x : ℕ) → v < 64 → length (symbols u) ≡ 64 → get_elem? (symbols u) v ≡ some x →
+    x ≡ symbol u v
+symbol_is u v x small size is =
+    let there : get_elem? (symbols u) v ≡ some (get_or (symbols u) v 0) =
+      get_elem?-eq-get_or (symbols u) 0 {n = v} (omega only (size, small)) in
+    let same : get_or (symbols u) v 0 ≡ symbol u v =
+      grind_qf only (every_is 64 (λ v. eqb (get_or (symbols u) v 0) (symbol u v)) v (symbols_right u) small) in
+      cc only (is, there, same)
+
+-- ---- The table of values
+
+-- An entry below 64 has this byte as its symbol.
+abbrev sound : Bool → ℕ → List ℕ → Bool
+sound _ _ [] = true
+sound u c (v ∷ rest) = cond (ltb v 64) (eqb (symbol u v) c) true && sound u (suc c) rest
+
+abbrev has_values : Bool → List ℕ → Bool
+has_values u table = every 64 λ v. eqb (get_or table (symbol u v) 64) v
+
+abbrev pub values : Bool → List ℕ
+values u = cond u table-URL_SAFE_VALUES-value.now table-STANDARD_VALUES-value.now
+
+values_sound : (u : Bool) → sound u 0 (values u) ≡ true
+unfolding symbol
+values_sound true = refl
+values_sound false = refl
+
+values_complete : (u : Bool) → has_values u (values u) ≡ true
+unfolding symbol
+values_complete true = refl
+values_complete false = refl
+
+sound_at : (u : Bool) (c i : ℕ) (table : List ℕ) (v : ℕ) → sound u c table ≡ true →
+    get_elem? table i ≡ some v → v < 64 → symbol u v ≡ c + i
+sound_at u c i [] v _ is _ = absurd (cc only is)
+sound_at u c zero (x ∷ table) v fine is small =
+    let same : x ≡ v = cc only is in
+      grind_qf only (fine, same, small)
+sound_at u c (suc i) (x ∷ table) v fine is small =
+    sound_at u (suc c) i table v (grind_qf only fine) is small ∙ omega
+
+pub value_found : (u : Bool) (c v : ℕ) → get_elem? (values u) c ≡ some v → v < 64 → symbol u v ≡ c
+value_found u c v is small = sound_at u 0 c (values u) v (values_sound u) is small ∙ omega
+
+pub value_missing : (u : Bool) (c e : ℕ) → c < 256 → length (values u) ≡ 256 →
+    get_elem? (values u) c ≡ some e → 64 ≤ e → (v : ℕ) → v < 64 → symbol u v ≢ c
+value_missing u c e byte size is large v small same =
+    let there : get_elem? (values u) c ≡ some (get_or (values u) c 64) =
+      get_elem?-eq-get_or (values u) 64 {n = c} (omega only (size, byte)) in
+    let back : get_or (values u) (symbol u v) 64 ≡ v =
+      grind_qf only (every_is 64 (λ v. eqb (get_or (values u) (symbol u v) 64) v) v (values_complete u) small) in
+    let equal : e ≡ v = cc only (is, there, back, same) in
+      absurd (omega only (equal, large, small))
+
+-- ---- What the vector code adds to a value
+
+abbrev pub class : ℕ → ℕ
+class v = (v - 51 + min (v - 25) 1) % 2 ^ 8
+
+abbrev adds_up : Bool → List ℕ → Bool
+adds_up u row = every 64 λ v. eqb ((v + get_or row (class v) 0) % 2 ^ 8) (symbol u v)
+
+abbrev pub steps : Bool → List ℕ
+steps u = cond u wide-URL_SAFE_STEPS-value wide-STANDARD_STEPS-value
+
+steps_right : (u : Bool) (block : ℕ) → block < 2 → adds_up u (take 16 (drop (16 * block) (steps u))) ≡ true
+unfolding symbol
+steps_right true zero _ = refl
+steps_right true (suc zero) _ = refl
+steps_right false zero _ = refl
+steps_right false (suc zero) _ = refl
+steps_right true (suc (suc _)) below = absurd omega
+steps_right false (suc (suc _)) below = absurd omega
+
+pub step_is : (u : Bool) (block v : ℕ) → block < 2 → v < 64 →
+    (v + get_or (take 16 (drop (16 * block) (steps u))) (class v) 0) % 2 ^ 8 ≡ symbol u v
+step_is u block v below small =
+    let row : List ℕ = take 16 (drop (16 * block) (steps u)) in
+      grind_qf only (every_is 64 (λ v. eqb ((v + get_or row (class v) 0) % 2 ^ 8) (symbol u v)) v
+        (steps_right u block below) small)
+
+-- ---- What it adds to a symbol
+
+-- What the code makes of one byte of text.
+abbrev pub undone : Bool → List ℕ → ℕ → ℕ
+undone u row c =
+    bit_and (cond (eqb c (cond u 95 47)) 63 ((c + get_or row (c / 2 ^ 4) 0) % 2 ^ 8)) 63
+
+abbrev undoes : Bool → List ℕ → Bool
+undoes u row = every 64 λ v. eqb (undone u row (symbol u v)) v
+
+abbrev pub back : Bool → List ℕ
+back u = cond u wide-URL_SAFE_BACK-value wide-STANDARD_BACK-value
+
+back_right : (u : Bool) (block : ℕ) → block < 2 → undoes u (take 16 (drop (16 * block) (back u))) ≡ true
+unfolding symbol
+back_right true zero _ = refl
+back_right true (suc zero) _ = refl
+back_right false zero _ = refl
+back_right false (suc zero) _ = refl
+back_right true (suc (suc _)) below = absurd omega
+back_right false (suc (suc _)) below = absurd omega
+
+pub back_is : (u : Bool) (block v : ℕ) → block < 2 → v < 64 →
+    undone u (take 16 (drop (16 * block) (back u))) (symbol u v) ≡ v
+back_is u block v below small =
+    let row : List ℕ = take 16 (drop (16 * block) (back u)) in
+      grind_qf only (every_is 64 (λ v. eqb (undone u row (symbol u v)) v) v (back_right u block below) small)

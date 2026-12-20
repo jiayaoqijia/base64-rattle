@@ -16,7 +16,9 @@ These count as security bugs:
 - A contract that is proved but says the wrong thing or too little, or a proof that rests on an axiom.
 
 These are known, so they need no report: the proofs say nothing about time, memory use or timing attacks, and a
-program can end because it has no stack or heap left.
+program can end because it has no stack or heap left. The time of a call isn't constant. It depends on the length, and
+it may depend on the data, because the last bytes of each input go through tables in memory. So don't encode or decode
+secrets with it where an attacker can measure time.
 
 Bugs in the compiler, the proof checker or the standard library belong to
 [Rattle](https://github.com/anthropics/rattle).

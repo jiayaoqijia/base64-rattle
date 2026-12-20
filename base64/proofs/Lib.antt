@@ -8,29 +8,44 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Groups
+pub mod Lanes
 pub mod Last
 pub mod Steps
+pub mod Tables
+pub mod Wide
+pub mod Simd
 pub mod Vectors
 
 from Prim.Native.Nat use ℕ, ◌<◌
 from Rattle.base64.crate.needs use
-    decode-loop-rest-preserved-goal, decode-returns-clause-decodes-goal,
-    decode-returns-clause-refuses-goal, decode-returns-then-d-ge64-clause-refuses-goal,
+    decode-loop-rest-preserved-goal, decode-returns-clause-decodes-goal, decode-returns-clause-refuses-goal,
+    decode-returns-then-d-ge64-clause-refuses-goal, decode-wide-preserved-goal,
     decode_last-returns-clause-decodes-goal, decode_last-returns-then-b-ne0-clause-refuses-goal,
     decode_last-returns-then-c-ne0-clause-refuses-goal,
     decode_last-returns-then-count-eq2-clause-decodes-goal,
     decode_last-returns-then-count-eq3-clause-decodes-goal, encode-loop-rest-preserved-goal,
     encode-returns-goal, encode-symbol-2-requires-goal, encode-symbol-3-requires-goal,
-    symbol-returns-goal, value-returns-clause-found-goal, value-returns-clause-missing-goal
+    encode-wide-preserved-goal, table-symbol-returns-goal, table-value-returns-clause-found-goal,
+    table-value-returns-clause-missing-goal, wide-decode-returns-clause-decodes-goal,
+    wide-decode-returns-clause-refuses-goal, wide-join-returns-clause-bytes-goal,
+    wide-join-returns-clause-joins-goal, wide-split-returns-clause-small-goal,
+    wide-split-returns-clause-splits-goal, wide-symbols-returns-goal, wide-values-returns-clause-finds-goal,
+    wide-values-returns-clause-small-goal
 from Rattle.base64.crate.proofs.Last use
     decodes-four, decodes-three, decodes-two, refuses-three, refuses-two, text-four, text-three,
     text-two
 from Rattle.base64.crate.proofs.Steps use
     decode-step, encode-one, encode-step, encode-two, finish-cut, finish-decodes, nothing-left,
     refuses-group, second-bits, third-bits
+use Rattle.base64.crate.proofs.Tables as tables
+from Rattle.base64.crate.proofs.Simd use
+    wide-decode-decodes, wide-decode-refuses, wide-join-bytes, wide-join-joins, wide-split-small,
+    wide-split-splits, wide-symbols-are, wide-values-finds, wide-values-small
+from Rattle.base64.crate.proofs.Wide use decode-wide, encode-wide
 from Rattle.base64.specs use AreBytes, encode, padding, symbol
 from Rattle.core.specs.Lemmas.Auto use auto
-from native.List use length
+from native.List use get_elem?, length, length-take_of_le, take
+from std.Bool use false, true
 from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
 from std.Logic use inl, inr
 from std.Option use some
@@ -38,19 +53,75 @@ from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
 
--- ---- One symbol
+-- ---- The tables
 
-pub symbol-returns {𝓁} : symbol-returns-goal {𝓁}
-unfolding symbol
-symbol-returns known = grind_qf
+pub table-symbol-returns {𝓁} : table-symbol-returns-goal {𝓁}
+table-symbol-returns known =
+    elim known.if-is_url_safe.branch [
+      | inl way ↦
+        rw way.if-is_url_safe.is
+          (tables.symbol_is {𝓁} true known.args.v known.element-table.value known.requires refl
+            (ap (λ t. get_elem? t.now known.args.v) (sym way.table-is) ∙ known.element-table.is))
+      | inr way ↦
+        rw way.if-is_url_safe.is
+          (tables.symbol_is {𝓁} false known.args.v known.element-table.value known.requires refl
+            (ap (λ t. get_elem? t.now known.args.v) (sym way.table-is) ∙ known.element-table.is))
+    ]
 
-pub value-returns-clause-found {𝓁} : value-returns-clause-found-goal {𝓁}
-unfolding symbol
-value-returns-clause-found known = grind_qf
+pub table-value-returns-clause-found {𝓁} : table-value-returns-clause-found-goal {𝓁}
+table-value-returns-clause-found known small =
+    elim known.if-is_url_safe.branch [
+      | inl way ↦
+        rw way.if-is_url_safe.is
+          (tables.value_found {𝓁} true known.args.c known.element-table.value
+            (ap (λ t. get_elem? t.now known.args.c) (sym way.table-is) ∙ known.element-table.is) small)
+      | inr way ↦
+        rw way.if-is_url_safe.is
+          (tables.value_found {𝓁} false known.args.c known.element-table.value
+            (ap (λ t. get_elem? t.now known.args.c) (sym way.table-is) ∙ known.element-table.is) small)
+    ]
 
-pub value-returns-clause-missing {𝓁} : value-returns-clause-missing-goal {𝓁}
-unfolding symbol
-value-returns-clause-missing known = grind_qf
+pub table-value-returns-clause-missing {𝓁} : table-value-returns-clause-missing-goal {𝓁}
+table-value-returns-clause-missing known large v small =
+    elim known.if-is_url_safe.branch [
+      | inl way ↦
+        rw way.if-is_url_safe.is
+          (tables.value_missing {𝓁} true known.args.c known.element-table.value known.ranges.c refl
+            (ap (λ t. get_elem? t.now known.args.c) (sym way.table-is) ∙ known.element-table.is) large v small)
+      | inr way ↦
+        rw way.if-is_url_safe.is
+          (tables.value_missing {𝓁} false known.args.c known.element-table.value known.ranges.c refl
+            (ap (λ t. get_elem? t.now known.args.c) (sym way.table-is) ∙ known.element-table.is) large v small)
+    ]
+
+-- ---- Vectors
+
+pub wide-split-returns-clause-splits {𝓁} : wide-split-returns-clause-splits-goal {𝓁}
+wide-split-returns-clause-splits = wide-split-splits {𝓁}
+
+pub wide-split-returns-clause-small {𝓁} : wide-split-returns-clause-small-goal {𝓁}
+wide-split-returns-clause-small = wide-split-small {𝓁}
+
+pub wide-join-returns-clause-joins {𝓁} : wide-join-returns-clause-joins-goal {𝓁}
+wide-join-returns-clause-joins = wide-join-joins {𝓁}
+
+pub wide-join-returns-clause-bytes {𝓁} : wide-join-returns-clause-bytes-goal {𝓁}
+wide-join-returns-clause-bytes = wide-join-bytes {𝓁}
+
+pub wide-symbols-returns {𝓁} : wide-symbols-returns-goal {𝓁}
+wide-symbols-returns = wide-symbols-are {𝓁}
+
+pub wide-values-returns-clause-small {𝓁} : wide-values-returns-clause-small-goal {𝓁}
+wide-values-returns-clause-small = wide-values-small {𝓁}
+
+pub wide-values-returns-clause-finds {𝓁} : wide-values-returns-clause-finds-goal {𝓁}
+wide-values-returns-clause-finds = wide-values-finds {𝓁}
+
+pub wide-decode-returns-clause-decodes {𝓁} : wide-decode-returns-clause-decodes-goal {𝓁}
+wide-decode-returns-clause-decodes = wide-decode-decodes {𝓁}
+
+pub wide-decode-returns-clause-refuses {𝓁} : wide-decode-returns-clause-refuses-goal {𝓁}
+wide-decode-returns-clause-refuses = wide-decode-refuses {𝓁}
 
 -- ---- Encoding
 
@@ -64,17 +135,27 @@ encode-symbol-3-requires known =
     rw (third-bits known.element-rest-2.value known.element-rest-3.value known.ranges-rest-3.value)
       (omega known.ranges-rest-3.value)
 
+pub encode-wide-preserved {𝓁} : encode-wide-preserved-goal {𝓁}
+encode-wide-preserved known =
+    encode-wide known.args.config.is_url_safe known.args.config.is_padded known.wide.text
+      known.borrow-extend_from_bytes.new known.as_array.result.now known.wide.rest.now
+      known.split_at-rest.result.1.now (omega only (known.wide-test.is, known.len-2.ensures.value))
+      known.extend_from_bytes.ensures.value
+      (known.as_array.ensures.value ∙ known.encode.ensures.value known.args.config.is_padded)
+      known.split_at-rest.ensures.rest
+    ∙ known.wide.invariant
+
 pub encode-loop-rest-preserved {𝓁} : encode-loop-rest-preserved-goal {𝓁}
 encode-loop-rest-preserved known =
     encode-step known.args.config.is_url_safe known.args.config.is_padded known.loop-rest.text
       known.borrow-push.new known.borrow-push-2.new known.borrow-push-3.new known.borrow-push-4.new
-      known.loop-rest.rest.now known.split_at-rest.result.1.now known.element-rest.value
+      known.loop-rest.rest.now known.split_at-rest-2.result.1.now known.element-rest.value
       known.element-rest-2.value known.element-rest-3.value known.symbol.result known.symbol-2.result
       known.symbol-3.result known.symbol-4.result known.element-rest.is known.element-rest-2.is
       known.element-rest-3.is known.ranges-rest-2.value known.ranges-rest-3.value
       known.symbol.ensures.value known.symbol-2.ensures.value known.symbol-3.ensures.value
       known.symbol-4.ensures.value known.push.ensures.value known.push-2.ensures.value
-      known.push-3.ensures.value known.push-4.ensures.value known.split_at-rest.ensures.rest
+      known.push-3.ensures.value known.push-4.ensures.value known.split_at-rest-2.ensures.rest
     ∙ known.loop-rest.invariant
 
 pub encode-returns {𝓁} : encode-returns-goal {𝓁}
@@ -94,7 +175,7 @@ encode-returns known =
             way.borrow-push-then-len-eq1.new way.borrow-push-then-len-eq1-2.new
             known.loop-rest.rest.now way.element-rest.value way.symbol-then-len-eq1.result
             way.symbol-then-len-eq1-2.result way.element-rest.is
-            (sym known.len-2.ensures.value ∙ way.if-len-eq1.is)
+            (sym known.len-4.ensures.value ∙ way.if-len-eq1.is)
             way.symbol-then-len-eq1.ensures.value way.symbol-then-len-eq1-2.ensures.value
             way.push-then-len-eq1.ensures.value way.push-then-len-eq1-2.ensures.value
         ∙ known.loop-rest.invariant
@@ -122,8 +203,8 @@ encode-returns known =
             | inr other ↦
               let none : known.loop-rest.rest.now ≡ [] =
                 nothing-left known.loop-rest.rest.now
-                  (omega (known.loop-rest-test.is, known.len.ensures.value, way.if-len-eq1.is,
-                    known.len-2.ensures.value, other.if-len-eq2.is,
+                  (omega (known.loop-rest-test.is, known.len-3.ensures.value, way.if-len-eq1.is,
+                    known.len-4.ensures.value, other.if-len-eq2.is,
                     way.len-else-len-eq1.ensures.value)) in
                 rw none (other.text-is ∙ simp append-nil refl)
           ]
@@ -144,7 +225,7 @@ decode-returns-then-d-ge64-clause-refuses known _ _ all fine same =
         known.element-rest-2.value known.element-rest-3.value known.element-rest-4.value
         known.loop-rest.invariant.0 known.loop-rest.invariant.1 known.loop-rest.invariant.2
         known.element-rest.is known.element-rest-2.is known.element-rest-3.is known.element-rest-4.is
-        (omega (known.loop-rest-test.is, known.len.ensures.value)) fine same in
+        (omega (known.loop-rest-test.is, known.len-3.ensures.value)) fine same in
       elim known.after-if-a-ge64-2.branch [
         | inl w1 ↦ elim w1.after-if-a-ge64-3.branch [
           | inl w2 ↦ elim w2.after-if-a-ge64-4.branch [
@@ -156,11 +237,26 @@ decode-returns-then-d-ge64-clause-refuses known _ _ all fine same =
         | inr w1 ↦ known.value-4.ensures.missing w1.if-d-ge64.is found.3.0 found.3.1 found.3.2
       ]
 
+pub decode-wide-preserved {𝓁} : decode-wide-preserved-goal {𝓁}
+decode-wide-preserved known =
+    let group : List ℕ = known.in-Some.field-0 in
+    let right = known.decode-group.ensures.decodes group known.in-Some.is in
+    let front : known.split_at.result.0.now ≡ take 24 group =
+      known.split_at.ensures.front ∙ ap (take 24) known.as_array.ensures.value in
+      decode-wide known.args.config.is_url_safe known.args.config.is_padded known.wide.bytes
+        known.borrow-extend_from_bytes.new (take 24 group) known.wide.rest.now known.split_at-rest.result.1.now
+        known.args.text.now known.wide.invariant.0 known.wide.invariant.1 known.wide.invariant.2
+        (omega only (known.wide-test.is, known.len-2.ensures.value))
+        (length-take_of_le 24 group (omega only known.ranges-value-field-0.group-length)) right.0
+        (right.1 known.args.config.is_padded)
+        (known.extend_from_bytes.ensures.value ∙ ap (λ l. known.wide.bytes ++ l) front)
+        known.split_at-rest.ensures.rest
+
 pub decode-loop-rest-preserved {𝓁} : decode-loop-rest-preserved-goal {𝓁}
 decode-loop-rest-preserved known =
     decode-step known.args.config.is_url_safe known.args.config.is_padded known.loop-rest.bytes
       known.borrow-push.new known.borrow-push-2.new known.borrow-push-3.new known.loop-rest.rest.now
-      known.split_at-rest.result.1.now known.args.text.now known.element-rest.value
+      known.split_at-rest-2.result.1.now known.args.text.now known.element-rest.value
       known.element-rest-2.value known.element-rest-3.value known.element-rest-4.value
       known.value.result known.value-2.result known.value-3.result known.value-4.result
       known.loop-rest.invariant.0 known.loop-rest.invariant.1 known.loop-rest.invariant.2
@@ -169,7 +265,7 @@ decode-loop-rest-preserved known =
       (known.value.ensures.found known.if-a-ge64.is) (known.value-2.ensures.found known.if-b-ge64.is)
       (known.value-3.ensures.found known.if-c-ge64.is) (known.value-4.ensures.found known.if-d-ge64.is)
       known.push.ensures.value known.push-2.ensures.value known.push-3.ensures.value
-      known.split_at-rest.ensures.rest
+      known.split_at-rest-2.ensures.rest
 
 pub decode-returns-clause-decodes {𝓁} : decode-returns-clause-decodes-goal {𝓁}
 decode-returns-clause-decodes known all is =

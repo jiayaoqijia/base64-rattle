@@ -2,6 +2,13 @@
 
 Issues and pull requests are welcome. For a large change, please open an issue first.
 
+For a security problem, see [SECURITY.md](SECURITY.md) instead.
+
+## Setting up
+
+The build and the proofs need Rattle on x86-64 Linux. The [quickstart](README.md#quickstart) says how to get it. Python 3
+writes the test cases.
+
 ## What a change needs
 
 1. `bazel build //...` ends with exit status 0. It checks every proof, and nothing else gives a verdict.
@@ -16,10 +23,21 @@ own](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c9
 an AI model.
 
 There is no CI, because checking the proofs needs a large machine. Please say in the pull request which commands you
-ran.
+ran. If you can't run the build, say so, and a maintainer will.
+
+## Code
+
+- The contracts are those of RFC 4648. A change that makes the decoder accept more needs a name of its own.
+- No dependencies, and no `unsafe`.
+- A contract speaks of the text and the bytes, and not of the tables or of how many symbols are read at a time.
+
+## Commits and pull requests
+
+- Start a commit's subject with the part that it changes, such as `wide: take 64 symbols at a time`.
+- One change per pull request. A bug fix comes with a test that fails without it.
 
 ## License
 
 Your contribution will be under the [GNU General Public License, version 3](LICENSE), like the rest. Start each new
 source file with the two lines that the others have. If you take code from elsewhere, say so in the file, and add its
-license to `licenses`.
+license to a folder `licenses` and its source to [THIRD_PARTY.md](THIRD_PARTY.md).

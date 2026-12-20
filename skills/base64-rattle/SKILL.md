@@ -50,8 +50,9 @@ match base64::decode(b"aGVsbG8=", STANDARD) {
 | `URL_SAFE_NO_PAD` | `-` `_` | None | JWTs |
 
 The decoder takes only what `encode` writes. It refuses line breaks, spaces, missing or extra padding, and a last symbol
-with bits left over. For PEM or MIME, take the line breaks out first. The text is `Vec<u8>`, not `String`. The code branches
-on the data, so **don't use it for secrets where timing matters**.
+with bits left over. For PEM or MIME, take the line breaks out first. The text is `Vec<u8>`, not `String`. Both functions
+work on 32 symbols at a time with AVX2, and look the rest up in tables. That isn't constant-time, so **don't use them for
+secrets where timing matters**.
 
 ## Prove with it
 

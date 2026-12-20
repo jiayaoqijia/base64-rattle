@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.svg" width="112" alt="" />
+</p>
+
 <h1 align="center">base64-rattle</h1>
 
 <p align="center">
@@ -27,6 +31,7 @@
   <a href="#design">Design</a> &middot;
   <a href="#api">API</a> &middot;
   <a href="#tests">Tests</a> &middot;
+  <a href="#benchmarks">Benchmarks</a> &middot;
   <a href="#use-it-with-an-ai-model">AI skill</a> &middot;
   <a href="#faq">FAQ</a>
 </p>
@@ -56,7 +61,24 @@ assert!(base64::decode(b"aGVsbG8", STANDARD).is_err());  // the padding is missi
 |:--|:--|
 | `encode` writes what RFC 4648 defines, and `decode` accepts exactly the texts that `encode` can write | **Proved**, for every input |
 | The results are those of Python's `base64`, in 5,910 cases | **Tested** |
-| How long a call takes, how much memory it uses, and what its timing gives away | **No claim** |
+| It is 3.2 to 4.1 times as fast as the Rust crate on 1 KiB and more | **Measured**, on one machine |
+| How much memory a call uses, and what its timing gives away | **No claim** |
+
+**Related work.** Others have base64 in Rattle too:
+
+- [greglum/kurokeep-rattle](https://github.com/greglum/kurokeep-rattle/tree/d0c0b38b31634c7415a20875220d88fc6dbc8d2f/crates/base64)
+  has both alphabets with exact contracts for encoding and strict decoding: the standard one with padding, and the
+  URL-safe one without.
+- [pete-builds/rattle-workshop](https://github.com/pete-builds/rattle-workshop/tree/7fe0833797b8d9f3d199d0a8feda5ad44aa407fa/projects/base64-rattle)
+  has exact contracts for the standard alphabet, with the round trip in them.
+- [iluebbe/coilback](https://github.com/iluebbe/coilback/tree/49cc8f4d2ae870c7ee5205b36151911dd74ccbbb/coilback) has the
+  same for the standard alphabet, beside hexadecimal text.
+- [apenugon/rattle-seeds](https://github.com/apenugon/rattle-seeds/tree/4e7ee0d92c29f66f9c19b4340a8e11a98b28b30d/base64)
+  has an encoder with SIMD code. Its contracts are exact for single symbols and groups. For a whole text, they give the
+  length of the result or a bound on it.
+
+Compared with these, this one adds the choice of alphabet and padding apart from each other, and SIMD code for both
+directions under exact contracts.
 
 ## Features
 
@@ -64,6 +86,7 @@ assert!(base64::decode(b"aGVsbG8", STANDARD).is_err());  // the padding is missi
   [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648), and the code does exactly that.
 - **A strict decoder**: it refuses a stray symbol, missing or extra padding, and a last symbol with bits left over.
 - **A complete one too**: it refuses a text only if no bytes encode to it.
+- **32 symbols at a time** with AVX2, in safe code under the same contracts.
 - **No `unsafe`**. Nothing panics, and every call ends.
 - **Four kinds**: the standard and the URL-safe alphabet, each with and without padding.
 
@@ -173,8 +196,23 @@ overflows or reads outside a slice, and every call ends.
 The proofs say nothing about how long a call takes, how much memory it uses or what can be learnt from its timing. A
 program can still end because it has no stack or heap left.
 
-**Don't use this for secrets where timing matters.** The code branches on the bytes that it encodes and decodes, so its
-timing may tell something about them.
+[SOUNDNESS.md](SOUNDNESS.md) has the whole list.
+
+**Don't use this for secrets where timing matters.** The last bytes of each input go through tables in memory, at places
+that depend on the data, so the time of a call may tell something about them. The decoder also stops at the first group
+that it refuses.
+
+## What it took
+
+Lines, without comments and blank ones:
+
+| Code | Contracts and specification | Proofs |
+|--:|--:|--:|
+| 245 | 69 | 1,615 |
+
+That is about seven lines of proof for each line of code. Most came with the vectors: the first version took one group
+at a time, and its contracts are still the same, word for word. The ones for `encode` and `decode` and the 42 lines of
+the specification are all that a reader needs.
 
 ## Design
 
@@ -195,6 +233,19 @@ flowchart LR
 
 One or two bytes at the end make two or three symbols, and their last bits are zero. `decode` refuses a text in which
 they aren't, since `encode` never writes one.
+
+Most of an input goes through vectors of 32 bytes, in [`base64/src/wide.rt`](base64/src/wide.rt):
+
+- **Encoding** takes 24 bytes at a time. A shuffle and four shifts cut them into 32 values, and a second shuffle looks
+  up what to add to each value for its symbol. That is one number for A to Z, one for a to z, one for the digits, and
+  one for each of the last two symbols. This needs 32 bytes, since it reads 8 more than it uses.
+- **Decoding** takes 32 symbols at a time. It guesses the value of each, mostly from its upper four bits, encodes the
+  values again, and compares the result with the text. If they are the same, the guess was right. If not, the group
+  has padding or a byte that isn't a symbol, and the code below deals with it.
+
+The rest, at most 31 bytes or 32 symbols of a valid text, goes one group at a time through the tables in
+[`base64/src/table.rt`](base64/src/table.rt), which have 64 symbols and 256 values for each alphabet. The proof checker
+computes the RFC's definition for each of the 64 values and compares every table with it, also those for the shuffles.
 
 ## API
 
@@ -244,9 +295,10 @@ help with the language and its proofs, so install them too.
 
 | Folder | Contents |
 |:--|:--|
-| [`base64/src`](base64/src) | The code, with its contracts |
+| [`base64/src`](base64/src) | The code and its contracts: whole texts, vectors, and tables |
 | [`base64/specs`](base64/specs) | RFC 4648, in AnTT |
 | [`base64/proofs`](base64/proofs) | The proofs |
+| [`bench`](bench) | The [benchmark](#benchmarks), for this crate and for the Rust crate |
 | [`example`](example) | A small program with a contract and its proof, to start from |
 | [`skills`](skills) | The [skill for AI models](#use-it-with-an-ai-model) |
 | [`tests/make_vectors.py`](tests/make_vectors.py) | Writes test cases with Python's `base64` |
@@ -256,6 +308,81 @@ help with the language and its proofs, so install them too.
 
 The proved program passes 5,910 cases that Python's own `base64` wrote. About half of them are texts that `decode` has
 to refuse. The [quickstart](#quickstart) has the commands.
+
+<details>
+<summary><b>23 planted bugs, and the build refused each of them</b></summary>
+
+A contract can be proved and still say too little. As a check on that, these bugs were planted one at a time.
+
+In each of the eight tables, one wrong entry or two:
+
+- the last two symbols are swapped in the standard table of symbols
+- the URL-safe one has `+` for `-`
+- the standard table of values lets `-` through
+- the URL-safe one has a wrong value for `-`
+- the vector code adds one too much to each value from 26 to 51, for a to z
+- it adds one too much for `-`, but only in the upper 16 lanes
+- it guesses a wrong value for `+`
+- it guesses wrong values for p to z, but only in the upper 16 lanes
+
+In the rest of the vector code:
+
+- two bytes are swapped in the shuffle before the bytes are cut
+- the third value of each four is shifted too little
+- `z` is taken for a digit
+- 32 symbols are accepted if one of them is right
+- `/` has no guess of its own
+- the second value of each four loses two bits
+- two bytes are swapped in the shuffle after the values are joined
+- the encoder leaves out 8 bytes after each 24
+- the decoder takes 25 bytes from each vector
+
+In the code for one group:
+
+- a bit of a byte is lost
+- there is one `=` where two belong
+- a stray third symbol is let through
+- bits that are left over in the last symbol are let through
+- missing padding is let through
+- a text is refused if nothing is left of it after the vectors, so the empty text too
+
+Some proofs name the steps of the code, so a build also refuses a change there that does no harm. Each bug was
+therefore read against the contracts too, and breaks one. The wrong guesses break only those of inner functions, since
+`decode` checks each guess and would still be right, but slower.
+
+</details>
+
+## Benchmarks
+
+One call of `encode` or `decode` with `STANDARD`, and the lower the better. The length is that of the bytes. `Rust` is
+`base64` 0.22.1, compiled by rustc 1.97 with LTO. A Rattle program always needs a processor with AVX2, and Rust's
+default is any x86-64, so there is a column for each. The Rust crate has no vector code of its own, and AVX2 doesn't
+make it faster.
+
+| Length | This crate | Rust 1.97 | Rust 1.97, with AVX2 |
+|:--|--:|--:|--:|
+| Encode 16 bytes | **50 ns** | 68 ns | 70 ns |
+| Encode 64 bytes | **61 ns** | 105 ns | 110 ns |
+| Encode 1 KiB | **251 ns** | 806 ns | 836 ns |
+| Encode 16 KiB | **3.28 µs** | 12.2 µs | 12.5 µs |
+| Encode 1 MiB | **206 µs** | 815 µs | 815 µs |
+| Decode 16 bytes | **53 ns** | 71 ns | 73 ns |
+| Decode 64 bytes | **70 ns** | 127 ns | 128 ns |
+| Decode 1 KiB | **348 ns** | 1.23 µs | 1.23 µs |
+| Decode 16 KiB | **4.69 µs** | 18.7 µs | 18.7 µs |
+| Decode 1 MiB | **299 µs** | 1.22 ms | 1.22 ms |
+
+These are the best of four rounds of seven runs, on random bytes and on a shared cloud machine (Intel Xeon at 2.2 GHz),
+so small differences mean little. Each call makes a new `Vec`, and that time is included. For 1 MiB it's 5.1 GB/s for
+encoding and 3.5 for decoding, where the Rust crate has 1.3 and 0.86.
+
+Where the vectors can't help, a byte takes longer: when encoding less than 32 bytes or decoding less than 24, and in the
+last symbols of a text with padding. Decoding 23 bytes takes 72 ns, and 24 bytes only 29. The Rust crate wasn't faster
+at any of the 20 lengths that were tried, from 0 bytes to 1 MiB. Libraries with vector code, such as the Rust crate
+`base64-simd`, weren't measured, and neither was the time to refuse a text.
+
+`bazel run //bench` and `cargo run --release` in `bench/rust` time the same source. For AVX2 in Rust, set
+`RUSTFLAGS="-C target-feature=+avx2"`.
 
 ## FAQ
 
@@ -269,8 +396,9 @@ No. Rattle looks like Rust, but it's a language of its own, and there is no C in
 
 ### Is it fast?
 
-It hasn't been measured. The code handles three bytes at a time without vectors, so expect SIMD libraries to be much
-faster.
+It encodes 1 MiB at 5.1 GB/s and decodes it at 3.5, which is about four times as fast as the Rust crate `base64`. For 16
+bytes it needs about three quarters of that crate's time. Libraries with vector code of their own weren't measured. The
+[benchmarks](#benchmarks) have the details.
 
 ### Do I have to read the proofs?
 
@@ -304,6 +432,7 @@ and share it. If you distribute a program that contains it, that program has to 
 its source.
 
 The code is written from [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648), and not from another library.
+[THIRD_PARTY.md](THIRD_PARTY.md) names the sources.
 
 The layout of this page follows [mlkem-native](https://github.com/pq-code-package/mlkem-native) and
 [ETH2030](https://github.com/alt-research/eth2030).

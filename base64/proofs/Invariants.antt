@@ -15,6 +15,10 @@ from std.Path use ◌≡◌
 
 abbrev pub encode {𝓁} : encode-given {𝓁, _}
 encode = record {
+  wide = λ now.
+    now.text ++ specs.encode now.config.is_url_safe now.config.is_padded now.rest.now
+      ≡ specs.encode now.config.is_url_safe now.config.is_padded now.bytes.now;
+  wide-measure = λ now. length now.rest;
   loop-rest = λ now.
     now.text ++ specs.encode now.config.is_url_safe now.config.is_padded now.rest.now
       ≡ specs.encode now.config.is_url_safe now.config.is_padded now.bytes.now;
@@ -23,6 +27,11 @@ encode = record {
 
 abbrev pub decode {𝓁} : decode-given {𝓁, _}
 decode = record {
+  wide = λ now.
+    specs.AreBytes now.bytes × (length now.bytes % 3 ≡ 0)
+    × (specs.encode now.config.is_url_safe now.config.is_padded now.bytes ++ now.rest.now
+      ≡ now.text.now);
+  wide-measure = λ now. length now.rest;
   loop-rest = λ now.
     specs.AreBytes now.bytes × (length now.bytes % 3 ≡ 0)
     × (specs.encode now.config.is_url_safe now.config.is_padded now.bytes ++ now.rest.now

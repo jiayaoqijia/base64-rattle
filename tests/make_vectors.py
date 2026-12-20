@@ -7,6 +7,7 @@ Each line is an alphabet (S or U), P for padded or N, the text, and the bytes in
 text must be refused. An empty text or no bytes is written as `-`.
 """
 import base64
+import os
 import random
 
 random.seed(4648)
@@ -45,6 +46,7 @@ def spoil(text):
     return bytes(text)
 
 
+os.makedirs("tests/vectors", exist_ok=True)
 with open("tests/vectors/random.txt", "w") as out:
     def line(text, url, padded):
         data = decode(text, url, padded)

@@ -4,3 +4,5 @@
 /build/
 /user.bazelrc
 /tests/vectors/
+/bench/rust/target/
+/bench/rust/Cargo.lock
