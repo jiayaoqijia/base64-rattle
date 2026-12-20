@@ -12,6 +12,6 @@ labels: bug
 
 **Commit of Rattle, and the machine:**
 
-**What happened, and what the contract or the Rust crate says instead:**
+**What happened, and what the contract or RFC 4648 says instead:**
 
 **How to reproduce it** (the bytes or the text, and the call)**:**
